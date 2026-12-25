@@ -10,7 +10,7 @@ import { createPayment } from "@/app/actions/create-payment"
 import { checkUserExists } from "@/app/actions/check-user-exists"
 import { plans } from "@/data/plans"
 import { appConfig } from "@/data/config"
-import { formatRupiah, formatHitung } from "@/lib/utils"
+import { formatRupiah, formatHitung, calculateDurationAdjustedPrice } from "@/lib/utils"
 import { Check, Info, User, Mail, Package, Loader2, Settings, Rocket, ClipboardList, Clock, MemoryStick, HardDrive, Cpu, Lock, Globe, Headset } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { ConfirmationDialog } from "./confirmation-dialog"
@@ -140,7 +140,7 @@ export default function PanelForm() {
   const fetchEggs = async () => {
     setIsLoadingEggs(true)
     try {
-      const pterodactyl = new Pterodactyl(serverType, accessType)
+      const pterodactyl = new Pterodactyl(serverType, accessType === "admin" ? "admin" : "reguler")
       const eggList = await pterodactyl.getEggs()
       setEggs(eggList)
     } catch (error) {
@@ -171,6 +171,14 @@ export default function PanelForm() {
       toast({
         title: "Error",
         description: "Semua field harus diisi",
+        variant: "destructive",
+      })
+      return
+    }
+    if (plans.find((plan) => plan.id === selectedPlan)?.available === false) {
+      toast({
+        title: "Paket tidak tersedia",
+        description: "Silakan pilih paket lain yang masih tersedia.",
         variant: "destructive",
       })
       return
@@ -230,7 +238,7 @@ export default function PanelForm() {
     }
   }
 
-  const handleAdvancedConfirm = async (eggId?: number, qty: number) => {
+  const handleAdvancedConfirm = async (eggId: number | undefined, qty: number) => {
     setSelectedEggId(eggId)
     setQuantity(qty)
     setShowAdvancedSettings(false)
@@ -260,7 +268,7 @@ export default function PanelForm() {
         email,
         serverType,
         accessType,
-        selectedEggId, // Pass selected egg to payment
+        selectedEggId: selectedEggId ?? null,
         voucherCode: appliedVoucher?.code, // Pass voucher code if applied
         quantity: quantity,
         durationDays: selectedDurationDays,
@@ -288,7 +296,10 @@ export default function PanelForm() {
   
   // Get selected plan price
   const selectedPlanData = plans.find(p => p.id === selectedPlan)
-  const selectedPlanPrice = (selectedPlanData?.price || 0) * (selectedDurationDays === 15 ? 0.5 : selectedDurationDays === 45 ? 1.5 : 1)
+  const selectedPlanPrice = calculateDurationAdjustedPrice(
+    Math.max(0, (selectedPlanData?.price || 0) - (selectedPlanData?.discountAmount || 0)),
+    selectedDurationDays,
+  )
 
   return (
     <>
@@ -397,7 +408,7 @@ export default function PanelForm() {
             <Globe className="w-4 h-4 text-red-500" />
             Pilih Server
           </Label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
               aria-pressed={serverType === "private"}
@@ -408,7 +419,7 @@ export default function PanelForm() {
                   setSelectedPlan("")
                 }
               }}
-              className={`group relative flex items-center gap-3 rounded-xl border p-4 text-left transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-red-500 ${
+              className={`group relative flex items-center gap-3 rounded-xl border p-3 sm:p-4 text-left transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-red-500 ${
                 serverType === "private"
                   ? "border-red-500 bg-gradient-to-br from-red-500/20 to-red-950/30 shadow-lg shadow-red-950/30"
                   : "border-dark-300 bg-dark-500 hover:border-red-500/60 hover:bg-dark-400"
@@ -469,7 +480,7 @@ export default function PanelForm() {
                   setSelectedPlan("")
                 }
               }}
-              className={`group relative flex items-center gap-3 rounded-xl border p-4 text-left transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-red-500 ${
+              className={`group relative flex items-center gap-3 rounded-xl border p-3 sm:p-4 text-left transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-red-500 ${
                 serverType === "public"
                   ? "border-red-500 bg-gradient-to-br from-red-500/20 to-red-950/30 shadow-lg shadow-red-950/30"
                   : "border-dark-300 bg-dark-500 hover:border-red-500/60 hover:bg-dark-400"
@@ -611,10 +622,10 @@ export default function PanelForm() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="grid grid-cols-1 md:grid-cols-2 gap-3"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
             >
               {filteredPlans.length === 0 ? (
-                <div className="col-span-1 md:col-span-2 text-center text-gray-400 py-6">
+                <div className="col-span-full text-center text-gray-400 py-6">
                   Tidak ada paket untuk tipe server ini.
                 </div>
               ) : (
@@ -622,11 +633,12 @@ export default function PanelForm() {
                   <motion.div
                     key={plan.id}
                     role="button"
-                    tabIndex={0}
+                    aria-disabled={plan.available === false}
+                    tabIndex={plan.available === false ? -1 : 0}
                     aria-pressed={selectedPlan === plan.id}
-                    onClick={() => setSelectedPlan(plan.id)}
+                    onClick={() => plan.available !== false && setSelectedPlan(plan.id)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
+                      if (plan.available !== false && (e.key === "Enter" || e.key === " ")) {
                         e.preventDefault()
                         setSelectedPlan(plan.id)
                       }
@@ -634,8 +646,10 @@ export default function PanelForm() {
                     layout
                     className={`relative rounded-lg border-2 cursor-pointer transition-all duration-300 overflow-hidden ${
                       selectedPlan === plan.id
-                        ? "bg-red-500/10 border-red-500 shadow-lg shadow-red-500/20 col-span-1 md:col-span-2"
-                        : "bg-dark-500 border-dark-300 hover:border-red-500/50 p-4"
+                        ? "bg-red-500/10 border-red-500 shadow-lg shadow-red-500/20 p-4"
+                        : plan.available === false
+                          ? "bg-dark-500 border-dark-300 p-4 opacity-70 cursor-not-allowed"
+                          : "bg-dark-500 border-dark-300 hover:border-red-500/50 p-4"
                     }`}
                     whileHover={selectedPlan !== plan.id ? { scale: 1.02 } : {}}
                     whileTap={selectedPlan !== plan.id ? { scale: 0.98 } : {}}
@@ -654,7 +668,23 @@ export default function PanelForm() {
                           }`}>{plan.type === "private" ? "TokoPanel" : "MTS4YOU"}</span>
                         </h3>
                       </div>
-                      <div className="text-red-400 font-bold mb-2">{formatRupiah(plan.price)}</div>
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          plan.available === false ? "bg-gray-600 text-gray-200" : "bg-emerald-700/70 text-emerald-100"
+                        }`}>{plan.available === false ? "Tidak Tersedia" : "Tersedia"}</span>
+                        {plan.popular && <span className="rounded-full bg-amber-600/80 px-2 py-0.5 text-[10px] font-semibold text-white">Populer · Banyak Dipesan</span>}
+                      </div>
+                      <div className="mb-2">
+                        {plan.discountAmount ? (
+                          <>
+                            <div className="text-xs text-gray-500 line-through">{formatRupiah(calculateDurationAdjustedPrice(plan.price, selectedDurationDays))}</div>
+                            <div className="font-bold text-red-400">{formatRupiah(calculateDurationAdjustedPrice(Math.max(0, plan.price - plan.discountAmount), selectedDurationDays))}</div>
+                            <div className="text-[11px] text-emerald-400">Potongan {formatRupiah(plan.discountAmount)}</div>
+                          </>
+                        ) : (
+                          <div className="font-bold text-red-400">{formatRupiah(calculateDurationAdjustedPrice(plan.price, selectedDurationDays))}</div>
+                        )}
+                      </div>
                       <div className="text-xs text-gray-400 space-y-1 mb-3">
                         <div className="flex items-center gap-1.5">
                           <HardDrive className="w-4 h-4 text-gray-400" />
@@ -691,7 +721,7 @@ export default function PanelForm() {
                             <div className="text-gray-400">CPU:</div>
                             <div className="font-medium text-white">{plan.cpu}%</div>
                             <div className="text-gray-400">Harga:</div>
-                            <div className="font-medium text-red-400">{formatRupiah(plan.price)}</div>
+                            <div className="font-medium text-red-400">{formatRupiah(calculateDurationAdjustedPrice(Math.max(0, plan.price - (plan.discountAmount || 0)), selectedDurationDays))}</div>
                           </div>
                           <p className="text-sm text-gray-400 mb-3">{plan.description}</p>
                           <div>

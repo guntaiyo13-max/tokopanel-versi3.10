@@ -46,6 +46,7 @@ export const appConfig = {
   garansi: {
     warrantyDays: 30, // Limit hari
     replaceLimit: 5, // Limit replace/claim
+    compensationDays: 7,
   },
   pay: {
     api_key: process.env.SAKURUPIAH_APIKEY,
@@ -62,7 +63,7 @@ export const appConfig = {
     from: process.env.GMAIL_FROM || `Tukang Panel <${emailSenderUser}>`,
   }, // ganti sendiri 
   telegram: {
-    botToken: "8877809073:AAEwdj729MJYpFyDxNGuMx-K15jAMBaUhhI",
+    botToken: process.env.TELEGRAM_BOT_TOKEN || "",
     ownerId: "7015524549",
     channelId: "@TokoPanel_Testimonitrx",
   },

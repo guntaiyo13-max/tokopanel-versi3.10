@@ -62,8 +62,14 @@ export function ConfirmationDialog({
   const plan = plans.find((p) => p.id === planId)
   const selectedEgg = eggs.find(egg => egg.id === selectedEggId)
   const eggPrice = selectedEgg?.harga || 0
-  const adjustedPlanPrice = calculateDurationAdjustedPrice(plan?.price || 0, durationDays)
+  const adjustedNormalPlanPrice = calculateDurationAdjustedPrice(plan?.price || 0, durationDays)
+  const adjustedPlanPrice = calculateDurationAdjustedPrice(
+    Math.max(0, (plan?.price || 0) - (plan?.discountAmount || 0)),
+    durationDays,
+  )
   const basePrice = (adjustedPlanPrice + eggPrice) * quantity
+  const normalBasePrice = (adjustedNormalPlanPrice + eggPrice) * quantity
+  const planDiscountTotal = Math.max(0, adjustedNormalPlanPrice - adjustedPlanPrice) * quantity
 
   const minimumPurchase = appliedVoucher?.minimumPurchase
   const belowMinimumPurchase = typeof minimumPurchase === "number" && basePrice < minimumPurchase
@@ -103,7 +109,20 @@ export function ConfirmationDialog({
               <div className="text-gray-400">CPU:</div>
               <div className="font-medium text-white">{plan.cpu}%</div>
               <div className="text-gray-400">Harga Paket Dasar:</div>
-              <div className="font-medium text-white">{formatRupiah(adjustedPlanPrice)}</div>
+              <div className="font-medium text-white">
+                {plan.discountAmount ? (
+                  <span className="flex flex-col">
+                    <span className="text-xs text-gray-500 line-through">{formatRupiah(adjustedNormalPlanPrice)}</span>
+                    <span className="text-red-400">{formatRupiah(adjustedPlanPrice)}</span>
+                  </span>
+                ) : formatRupiah(adjustedPlanPrice)}
+              </div>
+              {plan.discountAmount ? (
+                <>
+                  <div className="text-gray-400">Status Paket:</div>
+                  <div className="font-medium text-emerald-400">Diskon {formatRupiah(Math.max(0, adjustedNormalPlanPrice - adjustedPlanPrice))} per server</div>
+                </>
+              ) : null}
               <div className="text-gray-400">Durasi Aktif:</div>
               <div className="font-medium text-white">{durationDays} Hari</div>
               
@@ -129,6 +148,15 @@ export function ConfirmationDialog({
               {/* Garis Pembatas Final */}
               <div className="col-span-2 border-t border-dark-300 my-2"></div>
               
+              {planDiscountTotal > 0 && (
+                <>
+                  <div className="text-gray-400">Harga Normal Paket:</div>
+                  <div className="font-medium text-gray-300 line-through">{formatRupiah(normalBasePrice)}</div>
+                  <div className="text-gray-400">Potongan Harga Paket:</div>
+                  <div className="font-medium text-emerald-400">-{formatRupiah(planDiscountTotal)}</div>
+                </>
+              )}
+
               {/* Subtotal Sebelum Potongan Voucher */}
               <div className="text-gray-400 font-semibold">Subtotal:</div>
               <div className="font-bold text-red-400 text-base">{formatRupiah(basePrice)}</div>

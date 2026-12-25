@@ -9,6 +9,11 @@ export interface Plan {
   disk: number
   cpu: number
   price: number
+  // Diskon nominal per server sebelum penyesuaian durasi.
+  discountAmount?: number
+  // Tampilkan penanda paket populer dan ketersediaan di katalog.
+  popular?: boolean
+  available?: boolean
   description: string
   features: string[]
   durationDays: number
@@ -37,6 +42,8 @@ export const plans: Plan[] = [
     disk: 1025,
     cpu: 100,
     price: 5000,
+    discountAmount: 1000,
+    popular: true,
     durationDays: 30,
     description: "𝗣𝗮𝗸𝗲𝘁 𝗦𝘁𝗮𝗻𝗱𝗮𝗿 𝗨𝗻𝘁𝘂𝗸 𝗦𝗰𝗿𝗶𝗽𝘁 𝗕𝗼𝘁 𝗥𝗶𝗻𝗴𝗮𝗻",
     features: ["Full Akses Panel Bot Pterodactyl", "Support Egg Node.js 15 - 24", "Support Egg Python 2.7 - 3.13", "Bebas Ganti Script", "Server Private dan Terjaga", "Keamanan Data dan Privasi Terjamin", "Aman Dari Pencurian Files", "Server Aktif 24 Jam NonStop"],
@@ -180,6 +187,7 @@ export const plans: Plan[] = [
     disk: 0,
     cpu: 0,
     price: 20000,
+    available: false,
     durationDays: 30,
     description: "𝗣𝗮𝗸𝗲𝘁 𝗕𝗶𝘀𝗻𝗶𝘀 𝗨𝗻𝘁𝘂𝗸 𝗦𝗲𝗺𝘂𝗮 𝗦𝗰𝗿𝗶𝗽𝘁 𝗕𝗼𝘁",
     features: ["Full Akses Panel Bot Pterodactyl", "Support Egg Node.js 15 - 24", "Support Egg Python 2.7 - 3.13", "Bebas Ganti Script", "Server Private dan Terjaga", "Keamanan Data dan Privasi Terjamin", "Aman Dari Pencurian Files", "Server Aktif 24 Jam NonStop"],
@@ -197,6 +205,7 @@ export const plans: Plan[] = [
     disk: 5125,
     cpu: 100,
     price: 5000,
+    popular: true,
     durationDays: 30,
     description: "𝗣𝗮𝗸𝗲𝘁 𝗦𝘁𝗮𝗻𝗱𝗮𝗿 𝗨𝗻𝘁𝘂𝗸 𝗦𝗰𝗿𝗶𝗽𝘁 𝗕𝗼𝘁 𝗥𝗶𝗻𝗴𝗮𝗻",
     features: ["Full Akses Panel Bot Pterodactyl", "Support Egg Node.js 15 - 24", "Support Egg Python 2.7 - 3.13", "Bebas Ganti Script", "Server Private dan Terjaga", "Keamanan Data dan Privasi Terjamin", "Aman Dari Pencurian Files", "Server Aktif 24 Jam NonStop"],

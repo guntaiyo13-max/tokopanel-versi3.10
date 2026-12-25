@@ -24,6 +24,7 @@ import {
 
 export default function GaransiPage() {
   const [transactionId, setTransactionId] = useState("")
+  const [claimType, setClaimType] = useState<"warranty" | "compensation">("warranty")
   const [isLoading, setIsLoading] = useState(false)
   const [showDialog, setShowDialog] = useState(false)
   const [garansiData, setGaransiData] = useState<{
@@ -32,6 +33,8 @@ export default function GaransiPage() {
     remainingDays: number
     remainingReplace: number
     createdAt: string
+    expiresAt: string | null
+    compensationClaimed: boolean
   } | null>(null)
   const [dialogType, setDialogType] = useState<"error" | "expired" | "valid" | "incomplete" | "notfound">("valid")
   const router = useRouter()
@@ -74,8 +77,13 @@ export default function GaransiPage() {
       const warrantyDuration = Number(transaction.durationDays ?? appConfig.garansi.warrantyDays ?? 30)
       const remainingDays = warrantyDuration - diffDays
       const remainingReplace = appConfig.garansi.replaceLimit - (transaction.replaceUsed || 0)
+      const expiresAt = transaction.expiresAt ? new Date(transaction.expiresAt) : null
+      const compensationAvailable = Boolean(expiresAt && expiresAt > now && !transaction.compensationClaimed)
 
-      if (remainingDays <= 0 || remainingReplace <= 0) {
+      if (
+        (claimType === "warranty" && (remainingDays <= 0 || remainingReplace <= 0)) ||
+        (claimType === "compensation" && !compensationAvailable)
+      ) {
         setDialogType("expired")
         setShowDialog(true)
         return
@@ -87,6 +95,8 @@ export default function GaransiPage() {
         remainingDays,
         remainingReplace,
         createdAt: purchaseDate.toLocaleDateString(),
+        expiresAt: expiresAt?.toLocaleDateString() ?? null,
+        compensationClaimed: Boolean(transaction.compensationClaimed),
       })
       setDialogType("valid")
       setShowDialog(true)
@@ -113,10 +123,28 @@ export default function GaransiPage() {
             className="text-2xl font-bold text-center text-white mb-6 flex justify-center items-center gap-2"
           >
             <PackageCheck className="w-6 h-6 text-red-500" />
-            Claim Garansi Panel
+            {claimType === "warranty" ? "Claim Garansi Panel" : "Claim Kompensasi Panel"}
           </motion.h1>
 
           <form onSubmit={handleCheckWarranty} className="space-y-5">
+            <div className="grid grid-cols-2 gap-3">
+              <Button
+                type="button"
+                variant={claimType === "warranty" ? "default" : "outline"}
+                onClick={() => setClaimType("warranty")}
+                className={claimType === "warranty" ? "bg-red-600 hover:bg-red-700" : "border-dark-300 text-white"}
+              >
+                Claim Garansi
+              </Button>
+              <Button
+                type="button"
+                variant={claimType === "compensation" ? "default" : "outline"}
+                onClick={() => setClaimType("compensation")}
+                className={claimType === "compensation" ? "bg-red-600 hover:bg-red-700" : "border-dark-300 text-white"}
+              >
+                Claim Kompensasi
+              </Button>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="transactionId" className="text-base font-medium text-gray-200 flex items-center gap-2">
                 <FileSearch className="w-4 h-4 text-red-500" />
@@ -142,7 +170,7 @@ export default function GaransiPage() {
                   Memeriksa...
                 </>
               ) : (
-                "Periksa Garansi"
+                claimType === "warranty" ? "Periksa Garansi" : "Periksa Kelayakan Kompensasi"
               )}
             </Button>
           </form>
@@ -153,9 +181,9 @@ export default function GaransiPage() {
               <DialogHeader>
                 <DialogTitle className="text-xl text-red-400">
                   {dialogType === "valid"
-                    ? "Informasi Garansi"
+                    ? claimType === "warranty" ? "Informasi Garansi" : "Informasi Kompensasi"
                     : dialogType === "expired"
-                    ? "Garansi Kadaluarsa"
+                    ? claimType === "warranty" ? "Garansi Kadaluarsa" : "Kompensasi Tidak Tersedia"
                     : dialogType === "notfound"
                     ? "Transaksi Tidak Ditemukan"
                     : dialogType === "incomplete"
@@ -164,9 +192,13 @@ export default function GaransiPage() {
                 </DialogTitle>
                 <DialogDescription className="text-gray-400">
                   {dialogType === "valid"
-                    ? "Garansi panel kamu masih aktif. Berikut detailnya:"
+                    ? claimType === "warranty"
+                      ? "Garansi panel kamu masih aktif. Berikut detailnya:"
+                      : "Masa aktif transaksi masih berlaku dan kompensasi belum pernah diklaim."
                     : dialogType === "expired"
-                    ? "Masa garansi atau batas klaim sudah habis."
+                    ? claimType === "warranty"
+                      ? "Masa garansi atau batas klaim sudah habis."
+                      : "Masa aktif transaksi sudah berakhir atau kompensasi sudah pernah diklaim."
                     : dialogType === "notfound"
                     ? "ID transaksi tidak ditemukan dalam sistem."
                     : dialogType === "incomplete"
@@ -184,10 +216,21 @@ export default function GaransiPage() {
                     <div className="font-medium text-red-400">{formatRupiah(garansiData.amount)}</div>
                     <div className="text-gray-400">Tanggal Pembelian:</div>
                     <div className="font-medium text-white">{garansiData.createdAt}</div>
-                    <div className="text-gray-400">Sisa Garansi:</div>
-                    <div className="font-medium text-white">{garansiData.remainingDays} hari</div>
-                    <div className="text-gray-400">Sisa Klaim:</div>
-                    <div className="font-medium text-white">{garansiData.remainingReplace} kali</div>
+                    {claimType === "warranty" ? (
+                      <>
+                        <div className="text-gray-400">Sisa Garansi:</div>
+                        <div className="font-medium text-white">{garansiData.remainingDays} hari</div>
+                        <div className="text-gray-400">Sisa Klaim:</div>
+                        <div className="font-medium text-white">{garansiData.remainingReplace} kali</div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="text-gray-400">Masa Aktif Hingga:</div>
+                        <div className="font-medium text-white">{garansiData.expiresAt}</div>
+                        <div className="text-gray-400">Klaim Kompensasi:</div>
+                        <div className="font-medium text-emerald-400">Belum pernah digunakan</div>
+                      </>
+                    )}
                   </div>
                 </div>
               )}
@@ -203,10 +246,10 @@ export default function GaransiPage() {
 
                 {dialogType === "valid" && (
                   <Button
-                    onClick={() => router.push(`/garansi/${transactionId}`)}
+                    onClick={() => router.push(`/garansi/${transactionId}?mode=${claimType}`)}
                     className="w-full sm:w-auto bg-red-600 hover:bg-red-700"
                   >
-                    Lanjutkan
+                    {claimType === "warranty" ? "Lanjutkan Garansi" : "Lanjutkan Kompensasi"}
                   </Button>
                 )}
 
@@ -231,7 +274,8 @@ export default function GaransiPage() {
           <div className="text-center text-gray-400 text-sm mt-5 flex items-center justify-center gap-2">
             <CalendarDays className="w-4 h-4" />
             Garansi berlaku {appConfig.garansi.warrantyDays} hari, maksimal{" "}
-            {appConfig.garansi.replaceLimit} kali penggantian.
+            {appConfig.garansi.replaceLimit} kali penggantian. Kompensasi menambah{" "}
+            {appConfig.garansi.compensationDays} hari dan dapat diklaim satu kali.
           </div>
         </div>
       </main>

@@ -439,6 +439,13 @@ export default function AdminVoucherManagementPage() {
           </Button>
           <Button
             variant="outline"
+            onClick={() => router.push("/admin/transaksi")}
+            className="bg-red-700 hover:bg-red-600 text-white border-0"
+          >
+            Kelola Transaksi
+          </Button>
+          <Button
+            variant="outline"
             onClick={() => router.push("/admin/iklan")}
             className="bg-emerald-600 hover:bg-emerald-700 text-white border-0"
           >

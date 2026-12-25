@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
 import { motion } from "framer-motion"
 import { useRouter, useParams } from "next/navigation"
-import { getTransactionById, updateTransactionReplace } from "@/app/actions/get-transactions"
+import { claimTransactionCompensation, getTransactionById, updateTransactionReplace } from "@/app/actions/get-transactions"
 import { checkUserExists } from "@/app/actions/check-user-exists"
 import { createPanel } from "@/app/actions/create-panel"
 import { appConfig } from "@/data/config"
@@ -21,6 +21,7 @@ export default function GaransiDetailPage() {
   const router = useRouter()
   const params = useParams()
   const transactionId = params?.id as string
+  const [claimType, setClaimType] = useState<"warranty" | "compensation">("warranty")
   const { toast } = useToast()
 
   const [transaction, setTransaction] = useState<any>(null)
@@ -31,6 +32,11 @@ export default function GaransiDetailPage() {
   const [error, setError] = useState("")
   const [locked, setLocked] = useState(false)
   const [attempts, setAttempts] = useState(0)
+  const [compensationExpiry, setCompensationExpiry] = useState<string | null>(null)
+
+  useEffect(() => {
+    setClaimType(new URLSearchParams(window.location.search).get("mode") === "compensation" ? "compensation" : "warranty")
+  }, [])
 
   useEffect(() => {
     async function fetchData() {
@@ -153,6 +159,31 @@ export default function GaransiDetailPage() {
     }
   }
 
+  const handleClaimCompensation = async () => {
+    if (!transaction || locked) return
+    if (!email.trim()) return setError("Masukkan email terlebih dahulu.")
+
+    setVerifying(true)
+    setError("")
+    try {
+      const result = await claimTransactionCompensation(transactionId, email)
+      if (!result.success || !result.expiresAt) {
+        setError(result.error || "Kompensasi gagal diproses.")
+        return
+      }
+      setCompensationExpiry(result.expiresAt)
+      toast({
+        title: "Kompensasi berhasil diklaim",
+        description: `Masa aktif transaksi diperpanjang ${result.compensationDays} hari.`,
+      })
+    } catch (err) {
+      console.error("Gagal mengklaim kompensasi:", err)
+      setError("Terjadi kesalahan saat memproses kompensasi.")
+    } finally {
+      setVerifying(false)
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96 text-gray-400">
@@ -183,8 +214,31 @@ export default function GaransiDetailPage() {
         className="text-2xl font-bold text-center text-white mb-6 flex justify-center items-center gap-2"
       >
         <ShieldCheck className="w-6 h-6 text-red-500" />
-        Klaim Garansi Panel
+        {claimType === "warranty" ? "Klaim Garansi Panel" : "Klaim Kompensasi Panel"}
       </motion.h1>
+
+      <div className="mb-5 grid grid-cols-2 gap-3">
+        <Button
+          variant={claimType === "warranty" ? "default" : "outline"}
+          onClick={() => {
+            setClaimType("warranty")
+            router.replace(`/garansi/${transactionId}?mode=warranty`)
+          }}
+          className={claimType === "warranty" ? "bg-red-600 hover:bg-red-700" : "border-dark-300 text-white"}
+        >
+          Claim Garansi
+        </Button>
+        <Button
+          variant={claimType === "compensation" ? "default" : "outline"}
+          onClick={() => {
+            setClaimType("compensation")
+            router.replace(`/garansi/${transactionId}?mode=compensation`)
+          }}
+          className={claimType === "compensation" ? "bg-red-600 hover:bg-red-700" : "border-dark-300 text-white"}
+        >
+          Claim Kompensasi
+        </Button>
+      </div>
 
       <Card className="bg-dark-400 border-dark-300 mb-5">
         <CardContent className="p-5 space-y-3 text-sm text-gray-300">
@@ -193,6 +247,12 @@ export default function GaransiDetailPage() {
           <p><strong>Jumlah Panel:</strong> {displayQuantity}x Server</p>
           <p><strong>Email:</strong> {maskEmail(transaction.email)}</p>
           <p><strong>Status:</strong> <span className="text-green-400">Completed</span></p>
+          {claimType === "compensation" && (
+            <>
+              <p><strong>Masa Aktif:</strong> {transaction.expiresAt ? new Date(transaction.expiresAt).toLocaleString("id-ID") : "Tidak tersedia"}</p>
+              <p><strong>Kompensasi:</strong> {transaction.compensationClaimed ? "Sudah diklaim" : `Tambah ${appConfig.garansi.compensationDays} hari (1 kali)`}</p>
+            </>
+          )}
           {eggInfo && (
             <p className="flex items-center gap-2">
               <Egg className="w-4 h-4 text-red-400" />
@@ -203,7 +263,7 @@ export default function GaransiDetailPage() {
         </CardContent>
       </Card>
 
-      {!panelData ? (
+      {!panelData && !compensationExpiry ? (
         <div className="space-y-4">
           <Label htmlFor="email" className="text-base text-gray-200">
             Verifikasi Email
@@ -219,20 +279,34 @@ export default function GaransiDetailPage() {
           {error && <p className="text-sm text-red-400">{error}</p>}
 
           <Button
-            onClick={handleVerifyEmail}
+            onClick={claimType === "warranty" ? handleVerifyEmail : handleClaimCompensation}
             className="w-full h-14 bg-gradient-to-r from-red-600 to-red-800 hover:from-red-700 hover:to-red-900 text-lg font-medium"
             disabled={verifying || locked}
           >
             {verifying ? (
               <>
                 <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                Memverifikasi & Re-create...
+                {claimType === "warranty" ? "Memverifikasi & Re-create..." : "Memverifikasi & Memproses..."}
               </>
             ) : (
-              `Klaim Garansi (${displayQuantity} Server)`
+              claimType === "warranty"
+                ? `Klaim Garansi (${displayQuantity} Server)`
+                : `Klaim Kompensasi (+${appConfig.garansi.compensationDays} Hari)`
             )}
           </Button>
         </div>
+      ) : compensationExpiry ? (
+        <Card className="bg-dark-400 border-emerald-700">
+          <CardContent className="p-5 space-y-3 text-center">
+            <h3 className="font-semibold text-emerald-400">Kompensasi berhasil diklaim</h3>
+            <p className="text-sm text-gray-300">
+              Masa aktif transaksi diperpanjang {appConfig.garansi.compensationDays} hari.
+            </p>
+            <p className="text-sm text-white">
+              Masa aktif baru: {new Date(compensationExpiry).toLocaleString("id-ID")}
+            </p>
+          </CardContent>
+        </Card>
       ) : (
         <motion.div
           initial={{ opacity: 0 }}
@@ -297,6 +371,7 @@ export default function GaransiDetailPage() {
       <div className="text-center text-gray-400 text-xs mt-6 flex items-center justify-center gap-1">
         <AlertTriangle className="w-4 h-4" />
         Garansi berlaku {warrantyDuration} hari & maksimal {appConfig.garansi.replaceLimit} kali penggantian.
+        Kompensasi menambah {appConfig.garansi.compensationDays} hari dan hanya bisa diklaim satu kali.
       </div>
     </div>
   )

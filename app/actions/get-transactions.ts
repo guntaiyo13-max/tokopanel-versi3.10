@@ -10,6 +10,7 @@ type TransactionDetails = Omit<PaymentData, "_id"> & {
   planName: string
   selectedEggName: string | null
   replaceUsed?: number
+  compensationClaimed?: boolean
 }
 
 export async function getSuccessfulTransactions() {
@@ -101,7 +102,7 @@ export async function updateTransactionReplace(id: string, panelUserId: number, 
       {
         $set: { panelUserId, panelServerIds },
         $inc: { replaceUsed: 1 },
-      }
+      },
     )
 
     if (result.matchedCount === 0) {
@@ -113,6 +114,60 @@ export async function updateTransactionReplace(id: string, panelUserId: number, 
   } catch (error) {
     console.error("Error updating transaction replace:", error)
     return { success: false, error: (error as Error).message }
+  }
+}
+
+export async function claimTransactionCompensation(transactionId: string, email: string) {
+  try {
+    const client = await clientPromise
+    const payments = client.db(appConfig.mongodb.dbName).collection("payments")
+    const transaction = await payments.findOne({ transactionId })
+
+    if (!transaction) return { success: false, error: "Transaksi tidak ditemukan" }
+    if (typeof transaction.email !== "string" || transaction.email.toLowerCase() !== email.trim().toLowerCase()) {
+      return { success: false, error: "Email tidak sesuai dengan transaksi ini" }
+    }
+    if (transaction.status !== "completed") {
+      return { success: false, error: "Transaksi belum berhasil" }
+    }
+
+    const now = new Date()
+    const expiry = new Date(transaction.expiresAt)
+    if (!transaction.expiresAt || Number.isNaN(expiry.getTime()) || expiry <= now) {
+      return { success: false, error: "Masa aktif transaksi sudah berakhir" }
+    }
+    if (transaction.compensationClaimed) {
+      return { success: false, error: "Kompensasi untuk transaksi ini sudah pernah diklaim" }
+    }
+
+    const compensationDays = appConfig.garansi.compensationDays
+    const newExpiry = new Date(expiry.getTime() + compensationDays * 86400000).toISOString()
+    const result = await payments.updateOne(
+      {
+        transactionId,
+        email: transaction.email,
+        status: "completed",
+        expiresAt: { $gt: now.toISOString() },
+        compensationClaimed: { $ne: true },
+      },
+      {
+        $set: {
+          expiresAt: newExpiry,
+          compensationClaimed: true,
+          compensationClaimedAt: now.toISOString(),
+          reminderSent: false,
+        },
+      },
+    )
+
+    if (result.modifiedCount !== 1) {
+      return { success: false, error: "Kompensasi sudah diklaim atau masa aktif transaksi telah berakhir" }
+    }
+
+    return { success: true, expiresAt: newExpiry, compensationDays }
+  } catch (error) {
+    console.error("Error claiming transaction compensation:", error)
+    return { success: false, error: "Gagal memproses klaim kompensasi" }
   }
 }
 

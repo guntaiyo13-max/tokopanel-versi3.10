@@ -9,12 +9,20 @@ export async function GET() {
 
     const paymentsCollection = db.collection("payments")
 
-    const totalPurchases = await paymentsCollection.countDocuments({ status: "completed" })
+    const now = new Date().toISOString()
+    const activeTransactions = { status: "completed", expiresAt: { $gt: now } }
+    const [totalPurchases, activeUsers, activeServers] = await Promise.all([
+      paymentsCollection.countDocuments({ status: "completed" }),
+      paymentsCollection.distinct("username", activeTransactions),
+      paymentsCollection.aggregate([
+        { $match: activeTransactions },
+        { $group: { _id: null, total: { $sum: { $ifNull: ["$quantity", 1] } } } },
+      ]).toArray(),
+    ])
 
-    const uniqueUsers = await paymentsCollection.distinct("username", { status: "completed" })
+    const uniqueUsers = activeUsers
     const totalUsers = uniqueUsers.length
-
-    const totalServers = totalPurchases
+    const totalServers = activeServers[0]?.total ?? 0
 
     return NextResponse.json({
       totalUsers,

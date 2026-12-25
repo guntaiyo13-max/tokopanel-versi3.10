@@ -35,6 +35,9 @@ export interface PaymentData {
   discountType?: "percentage" | "nominal"
   discountValue?: number
   discountAmount?: number
+  planDiscountAmount?: number
+  compensationClaimed?: boolean
+  compensationClaimedAt?: string
   quantity: number
   durationDays?: number
   referralCode?: string
@@ -86,13 +89,21 @@ export async function createPayment(data: {
       
     const plan = plans.find((p) => p.id === planId)
     if (!plan) throw new Error("Plan tidak ditemukan")
+    if (plan.available === false) throw new Error("Paket ini sedang tidak tersedia")
 
     /** validasi tambahan (safety) */
     if (plan.type !== serverType || plan.access !== accessType) {
       throw new Error("Plan tidak sesuai dengan tipe server atau akses")
     }
 
-    const adjustedPlanPrice = calculateDurationAdjustedPrice(plan.price, durationDays)
+    const adjustedPlanPrice = calculateDurationAdjustedPrice(
+      Math.max(0, plan.price - (plan.discountAmount || 0)),
+      durationDays,
+    )
+    const planDiscountAmount = Math.max(
+      0,
+      calculateDurationAdjustedPrice(plan.price, durationDays) - adjustedPlanPrice,
+    ) * quantity
     const basePrice = (adjustedPlanPrice + eggPrice) * quantity 
     
     // Handle voucher if provided
@@ -201,6 +212,7 @@ export async function createPayment(data: {
       discountType,
       discountValue,
       discountAmount,
+      planDiscountAmount,
       durationDays,
     }
 

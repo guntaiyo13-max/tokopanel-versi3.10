@@ -170,9 +170,7 @@ export function QrPayment({
   }
 
   const panelDomain =
-  panelDetails?.serverType === "private"
-    ? pterodactylConfig.private.domain
-    : pterodactylConfig.public.domain
+    pterodactylConfig[panelDetails?.serverType ?? serverType].domain
   
   useEffect(() => {
     if (status === "pending") {
