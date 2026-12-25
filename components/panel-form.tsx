@@ -408,7 +408,7 @@ export default function PanelForm() {
             <Globe className="w-4 h-4 text-red-500" />
             Pilih Server
           </Label>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
             <button
               type="button"
               aria-pressed={serverType === "private"}
@@ -419,7 +419,7 @@ export default function PanelForm() {
                   setSelectedPlan("")
                 }
               }}
-              className={`group relative flex items-center gap-3 rounded-xl border p-3 sm:p-4 text-left transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-red-500 ${
+              className={`group relative flex min-w-0 items-center gap-2 rounded-xl border p-2 text-left transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-red-500 sm:gap-3 sm:p-4 ${
                 serverType === "private"
                   ? "border-red-500 bg-gradient-to-br from-red-500/20 to-red-950/30 shadow-lg shadow-red-950/30"
                   : "border-dark-300 bg-dark-500 hover:border-red-500/60 hover:bg-dark-400"
@@ -428,14 +428,14 @@ export default function PanelForm() {
             
 <div className="flex flex-col gap-3 w-full">
 
-  <div className="flex items-center gap-3">
+  <div className="flex min-w-0 items-center gap-2 sm:gap-3">
     <img
       src={appConfig.Server_Images.Private}
       alt="TokoPanel"
-      className="h-12 w-12 shrink-0 rounded-lg object-cover"
+      className="h-8 w-8 shrink-0 rounded-lg object-cover sm:h-12 sm:w-12"
     />
 
-    <span className="font-semibold text-white">
+    <span className="min-w-0 break-words text-xs font-semibold text-white sm:text-base">
       Server TokoPanel
     </span>
 
@@ -444,12 +444,12 @@ export default function PanelForm() {
     )}
   </div>
 
-  <p className="text-xs leading-relaxed text-gray-400">
+  <p className="text-[10px] leading-relaxed text-gray-400 sm:text-xs">
     Pengguna sudah banyak, performa menyesuaikan
     jumlah pengguna yang aktif.
   </p>
 
-  <div className="grid grid-cols-2 gap-2 text-xs">
+  <div className="grid grid-cols-2 gap-1 text-[10px] sm:gap-2 sm:text-xs">
     <div>
       <span className="text-gray-500">RAM</span>
       <p className="font-semibold text-white">64GB</p>
@@ -480,7 +480,7 @@ export default function PanelForm() {
                   setSelectedPlan("")
                 }
               }}
-              className={`group relative flex items-center gap-3 rounded-xl border p-3 sm:p-4 text-left transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-red-500 ${
+              className={`group relative flex min-w-0 items-center gap-2 rounded-xl border p-2 text-left transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-red-500 sm:gap-3 sm:p-4 ${
                 serverType === "public"
                   ? "border-red-500 bg-gradient-to-br from-red-500/20 to-red-950/30 shadow-lg shadow-red-950/30"
                   : "border-dark-300 bg-dark-500 hover:border-red-500/60 hover:bg-dark-400"
@@ -489,14 +489,14 @@ export default function PanelForm() {
             
 <div className="flex flex-col gap-3 w-full">
 
-  <div className="flex items-center gap-3">
+  <div className="flex min-w-0 items-center gap-2 sm:gap-3">
     <img
       src={appConfig.Server_Images.Public}
       alt="MTS4YOU"
-      className="h-12 w-12 shrink-0 rounded-lg object-cover"
+      className="h-8 w-8 shrink-0 rounded-lg object-cover sm:h-12 sm:w-12"
     />
 
-    <span className="font-semibold text-white">
+    <span className="min-w-0 break-words text-xs font-semibold text-white sm:text-base">
       Server MTS4YOU
     </span>
 
@@ -505,12 +505,12 @@ export default function PanelForm() {
     )}
   </div>
 
-  <p className="text-xs leading-relaxed text-gray-400">
+  <p className="text-[10px] leading-relaxed text-gray-400 sm:text-xs">
     Pengguna masih sedikit, sehingga performa
     cenderung lebih cepat dan stabil.
   </p>
 
-  <div className="grid grid-cols-2 gap-2 text-xs">
+  <div className="grid grid-cols-2 gap-1 text-[10px] sm:gap-2 sm:text-xs">
     <div>
       <span className="text-gray-500">RAM</span>
       <p className="font-semibold text-white">32GB</p>
@@ -622,7 +622,7 @@ export default function PanelForm() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+              className="grid grid-cols-3 gap-2 sm:gap-3"
             >
               {filteredPlans.length === 0 ? (
                 <div className="col-span-full text-center text-gray-400 py-6">
@@ -644,102 +644,98 @@ export default function PanelForm() {
                       }
                     }}
                     layout
-                    className={`relative rounded-lg border-2 cursor-pointer transition-all duration-300 overflow-hidden ${
+                    className={`relative min-w-0 rounded-lg border-2 cursor-pointer transition-all duration-300 overflow-hidden ${
                       selectedPlan === plan.id
-                        ? "bg-red-500/10 border-red-500 shadow-lg shadow-red-500/20 p-4"
+                        ? "bg-red-500/10 border-red-500 shadow-lg shadow-red-500/20 p-2 sm:p-4"
                         : plan.available === false
-                          ? "bg-dark-500 border-dark-300 p-4 opacity-70 cursor-not-allowed"
-                          : "bg-dark-500 border-dark-300 hover:border-red-500/50 p-4"
+                          ? "bg-dark-500 border-dark-300 p-2 opacity-70 cursor-not-allowed sm:p-4"
+                          : "bg-dark-500 border-dark-300 hover:border-red-500/50 p-2 sm:p-4"
                     }`}
                     whileHover={selectedPlan !== plan.id ? { scale: 1.02 } : {}}
                     whileTap={selectedPlan !== plan.id ? { scale: 0.98 } : {}}
                   >
-                    <div className={selectedPlan === plan.id ? "p-4" : ""}>
+                    <div className="min-w-0">
                       {selectedPlan === plan.id && (
-                        <div className="absolute top-4 right-4 bg-red-500 rounded-full p-1 z-10">
+                        <div className="absolute right-2 top-2 z-10 rounded-full bg-red-500 p-1 sm:right-4 sm:top-4">
                           <Check className="w-4 h-4 text-white" />
                         </div>
                       )}
-                      <div className="flex justify-between items-start mb-2">
-                        <h3 className="font-medium text-white text-sm flex-1 pr-2 flex items-center gap-2">
-                          <span>{plan.name}</span>
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                      <div className="mb-2 flex items-start justify-between">
+                        <h3 className="flex min-w-0 flex-1 items-center gap-1 pr-5 text-[10px] font-medium leading-tight text-white sm:gap-2 sm:pr-2 sm:text-sm">
+                          <span className="break-words">{plan.name}</span>
+                          <span className={`hidden rounded-full px-2 py-0.5 text-xs font-medium sm:inline-flex ${
                             plan.type === "private" ? "bg-red-600 text-white" : "bg-red-600 text-white"
                           }`}>{plan.type === "private" ? "TokoPanel" : "MTS4YOU"}</span>
                         </h3>
                       </div>
-                      <div className="mb-2 flex flex-wrap items-center gap-2">
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      <div className="mb-2 flex flex-wrap items-center gap-1 sm:gap-2">
+                        <span className={`rounded-full px-1 py-0.5 text-[8px] font-semibold sm:px-2 sm:text-[10px] ${
                           plan.available === false ? "bg-gray-600 text-gray-200" : "bg-emerald-700/70 text-emerald-100"
                         }`}>{plan.available === false ? "Tidak Tersedia" : "Tersedia"}</span>
-                        {plan.popular && <span className="rounded-full bg-amber-600/80 px-2 py-0.5 text-[10px] font-semibold text-white">Populer · Banyak Dipesan</span>}
+                        {plan.popular && <span className="hidden rounded-full bg-amber-600/80 px-2 py-0.5 text-[10px] font-semibold text-white sm:inline-flex">Populer · Banyak Dipesan</span>}
                       </div>
                       <div className="mb-2">
                         {plan.discountAmount ? (
                           <>
-                            <div className="text-xs text-gray-500 line-through">{formatRupiah(calculateDurationAdjustedPrice(plan.price, selectedDurationDays))}</div>
-                            <div className="font-bold text-red-400">{formatRupiah(calculateDurationAdjustedPrice(Math.max(0, plan.price - plan.discountAmount), selectedDurationDays))}</div>
-                            <div className="text-[11px] text-emerald-400">Potongan {formatRupiah(plan.discountAmount)}</div>
+                            <div className="text-[9px] text-gray-500 line-through sm:text-xs">{formatRupiah(calculateDurationAdjustedPrice(plan.price, selectedDurationDays))}</div>
+                            <div className="break-words text-[10px] font-bold text-red-400 sm:text-base">{formatRupiah(calculateDurationAdjustedPrice(Math.max(0, plan.price - plan.discountAmount), selectedDurationDays))}</div>
+                            <div className="text-[9px] text-emerald-400 sm:text-[11px]">Potongan {formatRupiah(plan.discountAmount)}</div>
                           </>
                         ) : (
-                          <div className="font-bold text-red-400">{formatRupiah(calculateDurationAdjustedPrice(plan.price, selectedDurationDays))}</div>
+                          <div className="break-words text-[10px] font-bold text-red-400 sm:text-base">{formatRupiah(calculateDurationAdjustedPrice(plan.price, selectedDurationDays))}</div>
                         )}
                       </div>
-                      <div className="text-xs text-gray-400 space-y-1 mb-3">
-                        <div className="flex items-center gap-1.5">
-                          <HardDrive className="w-4 h-4 text-gray-400" />
-                          <span>RAM: {formatHitung(plan.memory)} MB</span>
+                      <div className="mb-2 space-y-1 text-[9px] text-gray-400 sm:mb-3 sm:text-xs">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <HardDrive className="hidden h-4 w-4 shrink-0 text-gray-400 sm:block" />
+                          <span className="break-words">RAM: {formatHitung(plan.memory)} MB</span>
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <MemoryStick className="w-4 h-4 text-gray-400" />
-                          <span>Disk: {formatHitung(plan.disk)} MB</span>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <MemoryStick className="hidden h-4 w-4 shrink-0 text-gray-400 sm:block" />
+                          <span className="break-words">Disk: {formatHitung(plan.disk)} MB</span>
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <Cpu className="w-4 h-4 text-gray-400" />
-                          <span>CPU: {plan.cpu}%</span>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <Cpu className="hidden h-4 w-4 shrink-0 text-gray-400 sm:block" />
+                          <span className="break-words">CPU: {plan.cpu}%</span>
                         </div>
                       </div>
-                      <p className="text-xs text-gray-300 line-clamp-2">{plan.description}</p>
+                      <p className="hidden text-xs text-gray-300 line-clamp-2 sm:block">{plan.description}</p>
 
-                      {selectedPlan === plan.id && (
-                        <motion.div
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: "auto" }}
-                          exit={{ opacity: 0, height: 0 }}
-                          transition={{ duration: 0.3 }}
-                          className="mt-4 pt-4 border-t border-red-500/30"
-                        >
-                          <h4 className="font-medium text-white mb-3 flex items-center">
-                            <Info className="w-4 h-4 mr-2 text-red-500" />
-                            Detail Paket Lengkap
-                          </h4>
-                          <div className="grid grid-cols-2 gap-3 text-sm mb-3">
-                            <div className="text-gray-400">RAM:</div>
-                            <div className="font-medium text-white">{formatHitung(plan.memory)} MB</div>
-                            <div className="text-gray-400">Disk:</div>
-                            <div className="font-medium text-white">{formatHitung(plan.disk)} MB</div>
-                            <div className="text-gray-400">CPU:</div>
-                            <div className="font-medium text-white">{plan.cpu}%</div>
-                            <div className="text-gray-400">Harga:</div>
-                            <div className="font-medium text-red-400">{formatRupiah(calculateDurationAdjustedPrice(Math.max(0, plan.price - (plan.discountAmount || 0)), selectedDurationDays))}</div>
-                          </div>
-                          <p className="text-sm text-gray-400 mb-3">{plan.description}</p>
-                          <div>
-                            <h5 className="text-sm font-medium text-white mb-2">Fitur Paket:</h5>
-                            <ul className="space-y-1">
-                              {plan.features.map((feature, index) => (
-                                <li key={index} className="flex items-start text-sm">
-                                  <Check className="w-4 h-4 text-red-500 mr-2 mt-0.5 flex-shrink-0" />
-                                  <span className="text-gray-300">{feature}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        </motion.div>
-                      )}
                     </div>
                   </motion.div>
                 ))
+              )}
+              {selectedPlanData && filteredPlans.some((plan) => plan.id === selectedPlanData.id) && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className="col-span-full rounded-lg border border-red-500/30 bg-dark-500 p-4"
+                >
+                  <h4 className="mb-3 flex items-center font-medium text-white">
+                    <Info className="mr-2 h-4 w-4 text-red-500" />
+                    Detail Paket Lengkap
+                  </h4>
+                  <div className="mb-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                    <div><span className="text-gray-400">RAM:</span> <span className="font-medium text-white">{formatHitung(selectedPlanData.memory)} MB</span></div>
+                    <div><span className="text-gray-400">Disk:</span> <span className="font-medium text-white">{formatHitung(selectedPlanData.disk)} MB</span></div>
+                    <div><span className="text-gray-400">CPU:</span> <span className="font-medium text-white">{selectedPlanData.cpu}%</span></div>
+                    <div><span className="text-gray-400">Harga:</span> <span className="font-medium text-red-400">{formatRupiah(calculateDurationAdjustedPrice(Math.max(0, selectedPlanData.price - (selectedPlanData.discountAmount || 0)), selectedDurationDays))}</span></div>
+                  </div>
+                  <p className="mb-3 text-sm text-gray-400">{selectedPlanData.description}</p>
+                  <div>
+                    <h5 className="mb-2 text-sm font-medium text-white">Fitur Paket:</h5>
+                    <ul className="space-y-1">
+                      {selectedPlanData.features.map((feature, index) => (
+                        <li key={index} className="flex items-start text-sm">
+                          <Check className="mr-2 mt-0.5 h-4 w-4 flex-shrink-0 text-red-500" />
+                          <span className="text-gray-300">{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </motion.div>
               )}
             </motion.div>
           </AnimatePresence>

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useToast } from "@/hooks/use-toast"
-import { Loader2, RefreshCw, Trash2 } from "lucide-react"
+import { Loader2, RefreshCw, Search, Trash2 } from "lucide-react"
 import { CopyButton } from "@/components/copy-button"
 
 interface AdminTransaction {
@@ -44,6 +44,7 @@ export function TransactionsManager() {
   const router = useRouter()
   const { toast } = useToast()
   const [transactions, setTransactions] = useState<AdminTransaction[]>([])
+  const [transactionSearch, setTransactionSearch] = useState("")
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
@@ -56,6 +57,15 @@ export function TransactionsManager() {
 
   const availablePlans = useMemo(() => plans.filter((plan) => plan.access === "regular"), [])
   const selectedPlan = availablePlans.find((plan) => plan.id === planId)
+  const filteredTransactions = useMemo(() => {
+    const query = transactionSearch.trim().toLowerCase()
+    if (!query) return transactions
+
+    return transactions.filter((transaction) =>
+      [transaction.transactionId, transaction.username, transaction.email]
+        .some((value) => value.toLowerCase().includes(query)),
+    )
+  }, [transactionSearch, transactions])
 
   const loadTransactions = useCallback(async () => {
     setLoading(true)
@@ -265,14 +275,28 @@ export function TransactionsManager() {
         </section>
 
         <section className="overflow-hidden rounded-xl border border-dark-300 bg-dark-400">
-          <div className="flex items-center justify-between border-b border-dark-300 p-5">
+          <div className="flex flex-col gap-4 border-b border-dark-300 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-xl font-semibold text-white">Transaksi Tersimpan</h2>
-              <p className="text-sm text-gray-400">Menampilkan hingga 200 transaksi terbaru.</p>
+              <p className="text-sm text-gray-400">
+                Menampilkan {filteredTransactions.length} dari {transactions.length} transaksi terbaru (maksimal 200).
+              </p>
             </div>
-            <Button variant="outline" onClick={() => void loadTransactions()} disabled={loading}>
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            </Button>
+            <div className="flex w-full gap-2 sm:w-auto">
+              <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <Input
+                  aria-label="Cari ID transaksi, username, atau email"
+                  placeholder="Cari ID, username, atau Gmail..."
+                  value={transactionSearch}
+                  onChange={(event) => setTransactionSearch(event.target.value)}
+                  className="pl-9"
+                />
+              </div>
+              <Button variant="outline" onClick={() => void loadTransactions()} disabled={loading} aria-label="Muat ulang transaksi">
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              </Button>
+            </div>
           </div>
           {loading && transactions.length === 0 ? (
             <div className="p-8 text-center text-gray-400"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />Memuat transaksi...</div>
@@ -292,15 +316,23 @@ export function TransactionsManager() {
                   </tr>
                 </thead>
                 <tbody>
-                  {transactions.map((transaction) => (
-                    <TransactionRow
-                      key={transaction.transactionId}
-                      transaction={transaction}
-                      saving={savingId === transaction.transactionId}
-                      onSave={updateTransaction}
-                      onDelete={deleteTransaction}
-                    />
-                  ))}
+                  {filteredTransactions.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="p-8 text-center text-gray-400">
+                        Tidak ada transaksi yang cocok dengan pencarian.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredTransactions.map((transaction) => (
+                      <TransactionRow
+                        key={transaction.transactionId}
+                        transaction={transaction}
+                        saving={savingId === transaction.transactionId}
+                        onSave={updateTransaction}
+                        onDelete={deleteTransaction}
+                      />
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
