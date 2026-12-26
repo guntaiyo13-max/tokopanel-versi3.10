@@ -25,6 +25,22 @@ interface AdminTransaction {
   expiresAt?: string
 }
 
+interface EggOption {
+  id: number
+  nama: string
+  harga: number
+  catatan: string
+}
+
+type ServerType = "public" | "private"
+
+interface EggGroup {
+  options: EggOption[]
+  defaultEggId: number
+}
+
+type EggCatalog = Record<ServerType, EggGroup>
+
 interface CreatedPanelDetails {
   transactionId: string
   username: string
@@ -54,9 +70,13 @@ export function TransactionsManager() {
   const [email, setEmail] = useState("")
   const [quantity, setQuantity] = useState(1)
   const [durationDays, setDurationDays] = useState(30)
+  const [eggCatalog, setEggCatalog] = useState<EggCatalog | null>(null)
+  const [selectedEggId, setSelectedEggId] = useState("")
 
   const availablePlans = useMemo(() => plans.filter((plan) => plan.access === "regular"), [])
   const selectedPlan = availablePlans.find((plan) => plan.id === planId)
+  const selectedEggGroup = selectedPlan ? eggCatalog?.[selectedPlan.type] : undefined
+  const selectedEgg = selectedEggGroup?.options.find((egg) => egg.id === Number(selectedEggId))
   const filteredTransactions = useMemo(() => {
     const query = transactionSearch.trim().toLowerCase()
     if (!query) return transactions
@@ -78,6 +98,7 @@ export function TransactionsManager() {
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || "Gagal mengambil transaksi")
       setTransactions(data.transactions)
+      setEggCatalog(data.eggs)
     } catch (error) {
       toast({
         title: "Gagal memuat transaksi",
@@ -168,6 +189,7 @@ export function TransactionsManager() {
           email,
           quantity,
           durationDays,
+          selectedEggId: selectedEggId ? Number(selectedEggId) : null,
         }),
       })
       const data = await response.json()
@@ -220,13 +242,39 @@ export function TransactionsManager() {
               <select
                 id="admin-plan"
                 value={planId}
-                onChange={(event) => setPlanId(event.target.value)}
+                onChange={(event) => {
+                  setPlanId(event.target.value)
+                  setSelectedEggId("")
+                }}
                 className="h-10 w-full rounded-md border border-dark-300 bg-dark-500 px-3 text-white"
                 required
               >
                 {availablePlans.map((plan) => (
                   <option key={plan.id} value={plan.id}>{plan.name} - {plan.type}</option>
                 ))}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="admin-egg">Egg Server</Label>
+              <select
+                id="admin-egg"
+                value={selectedEggId}
+                onChange={(event) => setSelectedEggId(event.target.value)}
+                className="h-10 w-full rounded-md border border-dark-300 bg-dark-500 px-3 text-white"
+                disabled={!selectedEggGroup}
+              >
+                {selectedEggGroup && (
+                  <option value="">
+                    Default: {selectedEggGroup.options.find((egg) => egg.id === selectedEggGroup.defaultEggId)?.nama ?? "Egg bawaan"} (Gratis)
+                  </option>
+                )}
+                {selectedEggGroup?.options
+                  .filter((egg) => egg.id !== selectedEggGroup.defaultEggId)
+                  .map((egg) => (
+                    <option key={egg.id} value={egg.id}>
+                      {egg.nama}{egg.harga > 0 ? ` (+${formatRupiah(egg.harga)} / server)` : " (Gratis)"}
+                    </option>
+                  ))}
               </select>
             </div>
             <div className="space-y-2">
@@ -252,11 +300,11 @@ export function TransactionsManager() {
             </div>
             {selectedPlan && (
               <p className="text-sm text-gray-400 sm:col-span-2 lg:col-span-3">
-                Server {selectedPlan.type}; estimasi harga paket {formatRupiah(
+                Server {selectedPlan.type}; estimasi harga paket dan egg {formatRupiah(
                   calculateDurationAdjustedPrice(
                     Math.max(0, selectedPlan.price - (selectedPlan.discountAmount || 0)),
                     durationDays,
-                  ) * quantity,
+                  ) * quantity + (selectedEgg?.harga ?? 0) * quantity,
                 )}. Panel langsung dibuat dan transaksi ditandai selesai.
               </p>
             )}

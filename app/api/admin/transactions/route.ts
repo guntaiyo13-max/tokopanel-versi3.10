@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server"
 import { isAdminRequestAuthorized } from "@/lib/admin-auth"
-import { appConfig } from "@/data/config"
+import { appConfig, pterodactylConfig } from "@/data/config"
 import { plans } from "@/data/plans"
 import { createPanel } from "@/app/actions/create-panel"
 import { generateTransactionId, calculateDurationAdjustedPrice } from "@/lib/utils"
 import clientPromise from "@/lib/mongodb"
+import { Pterodactyl } from "@/lib/pterodactyl"
 
 const paymentCollection = async () => {
   const client = await clientPromise
@@ -40,8 +41,19 @@ export async function GET(request: Request) {
       .sort({ createdAt: -1 })
       .limit(200)
       .toArray()
+    const eggs = {
+      public: {
+        options: await new Pterodactyl("public", "reguler").getEggs(),
+        defaultEggId: pterodactylConfig.public.defaultEggId,
+      },
+      private: {
+        options: await new Pterodactyl("private", "reguler").getEggs(),
+        defaultEggId: pterodactylConfig.private.defaultEggId,
+      },
+    }
 
     return NextResponse.json({
+      eggs,
       transactions: transactions.map((transaction) => ({
         ...transaction,
         _id: transaction._id.toString(),
@@ -65,6 +77,10 @@ export async function POST(request: Request) {
     const email = String(body.email ?? "").trim().toLowerCase()
     const quantity = Number(body.quantity)
     const durationDays = Number(body.durationDays)
+    const selectedEggId =
+      body.selectedEggId === undefined || body.selectedEggId === null || body.selectedEggId === ""
+        ? undefined
+        : Number(body.selectedEggId)
 
     if (!plan || plan.access !== "regular" || plan.type !== body.serverType) {
       return NextResponse.json({ error: "Paket atau tipe server tidak valid" }, { status: 400 })
@@ -81,13 +97,23 @@ export async function POST(request: Request) {
     if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 365) {
       return NextResponse.json({ error: "Durasi harus antara 1 dan 365 hari" }, { status: 400 })
     }
+    if (selectedEggId !== undefined && !Number.isInteger(selectedEggId)) {
+      return NextResponse.json({ error: "Pilihan egg tidak valid" }, { status: 400 })
+    }
+
+    const eggOptions = await new Pterodactyl(plan.type, "reguler").getEggs()
+    const selectedEgg = eggOptions.find((egg) => egg.id === selectedEggId)
+    if (selectedEggId !== undefined && !selectedEgg) {
+      return NextResponse.json({ error: "Egg tidak tersedia untuk tipe server ini" }, { status: 400 })
+    }
 
     const createdAt = new Date().toISOString()
     const transactionId = generateTransactionId()
-    const amount = calculateDurationAdjustedPrice(
+    const planAmount = calculateDurationAdjustedPrice(
       Math.max(0, plan.price - (plan.discountAmount || 0)),
       durationDays,
     ) * quantity
+    const amount = planAmount + (selectedEgg?.harga ?? 0) * quantity
     const planDiscountAmount = Math.max(
       0,
       calculateDurationAdjustedPrice(plan.price, durationDays) -
@@ -114,7 +140,7 @@ export async function POST(request: Request) {
       durationDays,
       discountAmount: 0,
       planDiscountAmount,
-      selectedEggId: null,
+      selectedEggId: selectedEggId ?? null,
       replaceUsed: 0,
     })
 
@@ -135,6 +161,7 @@ export async function POST(request: Request) {
         durationDays,
         basePrice: amount + planDiscountAmount,
         discountAmount: 0,
+        selectedEggId,
       })
       const expiresAt = new Date(Date.now() + durationDays * 86400000).toISOString()
       await payments.updateOne(
