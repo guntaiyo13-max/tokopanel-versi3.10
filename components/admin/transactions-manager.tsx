@@ -22,6 +22,8 @@ interface AdminTransaction {
   amount: number
   total: number
   quantity: number
+  selectedEggId?: number | null
+  durationDays?: number
   expiresAt?: string
 }
 
@@ -61,6 +63,9 @@ export function TransactionsManager() {
   const { toast } = useToast()
   const [transactions, setTransactions] = useState<AdminTransaction[]>([])
   const [transactionSearch, setTransactionSearch] = useState("")
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [totalTransactions, setTotalTransactions] = useState(0)
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
@@ -77,20 +82,15 @@ export function TransactionsManager() {
   const selectedPlan = availablePlans.find((plan) => plan.id === planId)
   const selectedEggGroup = selectedPlan ? eggCatalog?.[selectedPlan.type] : undefined
   const selectedEgg = selectedEggGroup?.options.find((egg) => egg.id === Number(selectedEggId))
-  const filteredTransactions = useMemo(() => {
-    const query = transactionSearch.trim().toLowerCase()
-    if (!query) return transactions
-
-    return transactions.filter((transaction) =>
-      [transaction.transactionId, transaction.username, transaction.email]
-        .some((value) => value.toLowerCase().includes(query)),
-    )
-  }, [transactionSearch, transactions])
 
   const loadTransactions = useCallback(async () => {
     setLoading(true)
     try {
-      const response = await fetch("/api/admin/transactions", { cache: "no-store" })
+      const params = new URLSearchParams({
+        page: String(currentPage),
+        search: transactionSearch.trim(),
+      })
+      const response = await fetch(`/api/admin/transactions?${params}`, { cache: "no-store" })
       if (response.status === 401) {
         router.replace("/admin")
         return
@@ -99,6 +99,9 @@ export function TransactionsManager() {
       if (!response.ok) throw new Error(data.error || "Gagal mengambil transaksi")
       setTransactions(data.transactions)
       setEggCatalog(data.eggs)
+      setCurrentPage(data.page)
+      setTotalPages(data.totalPages)
+      setTotalTransactions(data.total)
     } catch (error) {
       toast({
         title: "Gagal memuat transaksi",
@@ -108,7 +111,7 @@ export function TransactionsManager() {
     } finally {
       setLoading(false)
     }
-  }, [router, toast])
+  }, [currentPage, router, toast, transactionSearch])
 
   useEffect(() => {
     fetch("/api/admin/check", { cache: "no-store" })
@@ -160,8 +163,8 @@ export function TransactionsManager() {
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || "Gagal menghapus transaksi")
-      setTransactions((current) => current.filter((transaction) => transaction.transactionId !== transactionId))
       toast({ title: "Transaksi dihapus" })
+      await loadTransactions()
     } catch (error) {
       toast({
         title: "Gagal menghapus transaksi",
@@ -327,7 +330,7 @@ export function TransactionsManager() {
             <div>
               <h2 className="text-xl font-semibold text-white">Transaksi Tersimpan</h2>
               <p className="text-sm text-gray-400">
-                Menampilkan {filteredTransactions.length} dari {transactions.length} transaksi terbaru (maksimal 200).
+                Menampilkan {transactions.length} transaksi di halaman ini dari {totalTransactions} transaksi.
               </p>
             </div>
             <div className="flex w-full gap-2 sm:w-auto">
@@ -337,7 +340,10 @@ export function TransactionsManager() {
                   aria-label="Cari ID transaksi, username, atau email"
                   placeholder="Cari ID, username, atau Gmail..."
                   value={transactionSearch}
-                  onChange={(event) => setTransactionSearch(event.target.value)}
+                  onChange={(event) => {
+                    setTransactionSearch(event.target.value)
+                    setCurrentPage(1)
+                  }}
                   className="pl-9"
                 />
               </div>
@@ -345,6 +351,27 @@ export function TransactionsManager() {
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               </Button>
             </div>
+          </div>
+          <div className="flex items-center justify-between gap-3 border-b border-dark-300 px-5 py-3">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+              disabled={loading || currentPage <= 1}
+            >
+              Sebelumnya
+            </Button>
+            <p className="text-sm text-gray-400">
+              Halaman {currentPage} dari {totalPages}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+              disabled={loading || currentPage >= totalPages}
+            >
+              Berikutnya
+            </Button>
           </div>
           {loading && transactions.length === 0 ? (
             <div className="p-8 text-center text-gray-400"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />Memuat transaksi...</div>
@@ -356,7 +383,7 @@ export function TransactionsManager() {
                 <thead className="bg-dark-500 text-gray-300">
                   <tr>
                     <th className="p-3">Transaksi / Pengguna</th>
-                    <th className="p-3">Paket</th>
+                    <th className="p-3">Paket / Pesanan</th>
                     <th className="p-3">Status</th>
                     <th className="p-3">Harga / Total</th>
                     <th className="p-3">Masa Aktif Hingga</th>
@@ -364,17 +391,18 @@ export function TransactionsManager() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredTransactions.length === 0 ? (
+                  {transactions.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="p-8 text-center text-gray-400">
-                        Tidak ada transaksi yang cocok dengan pencarian.
+                        {transactionSearch ? "Tidak ada transaksi yang cocok dengan pencarian." : "Belum ada transaksi."}
                       </td>
                     </tr>
                   ) : (
-                    filteredTransactions.map((transaction) => (
+                    transactions.map((transaction) => (
                       <TransactionRow
                         key={transaction.transactionId}
                         transaction={transaction}
+                        eggCatalog={eggCatalog}
                         saving={savingId === transaction.transactionId}
                         onSave={updateTransaction}
                         onDelete={deleteTransaction}
@@ -393,11 +421,13 @@ export function TransactionsManager() {
 
 function TransactionRow({
   transaction,
+  eggCatalog,
   saving,
   onSave,
   onDelete,
 }: {
   transaction: AdminTransaction
+  eggCatalog: EggCatalog | null
   saving: boolean
   onSave: (id: string, updates: { status: string; amount: number; total: number; expiresAt: string }) => Promise<void>
   onDelete: (id: string) => Promise<void>
@@ -407,6 +437,10 @@ function TransactionRow({
   const [total, setTotal] = useState(transaction.total)
   const [expiresAt, setExpiresAt] = useState(toDateTimeInput(transaction.expiresAt))
   const plan = plans.find((item) => item.id === transaction.planId)
+  const eggGroup = eggCatalog?.[transaction.serverType]
+  const eggOptions = eggGroup?.options ?? []
+  const egg = eggOptions.find((option) => option.id === transaction.selectedEggId)
+  const defaultEgg = eggGroup?.options.find((option) => option.id === eggGroup.defaultEggId)
 
   return (
     <tr className="border-t border-dark-300 align-top text-gray-200">
@@ -415,7 +449,12 @@ function TransactionRow({
         <p className="mt-1 font-medium">{transaction.username} · {transaction.email}</p>
         <p className="text-xs text-gray-500">{new Date(transaction.createdAt).toLocaleString("id-ID")}</p>
       </td>
-      <td className="p-3">{plan?.name ?? transaction.planId}<p className="text-xs text-gray-400">{transaction.serverType} · {transaction.quantity} server</p></td>
+      <td className="p-3">
+        {plan?.name ?? transaction.planId}
+        <p className="text-xs text-gray-400">{transaction.serverType} · {transaction.quantity} server</p>
+        <p className="text-xs text-gray-400">Egg: {egg?.nama ?? (transaction.selectedEggId ? `ID ${transaction.selectedEggId}` : `Default${defaultEgg ? ` (${defaultEgg.nama})` : ""}`)}</p>
+        <p className="text-xs text-gray-400">Durasi: {transaction.durationDays ? `${transaction.durationDays} hari` : "Tidak tercatat"}</p>
+      </td>
       <td className="p-3">
         <select value={status} onChange={(event) => setStatus(event.target.value)} className="rounded border border-dark-300 bg-dark-500 p-2">
           {["pending", "paid", "completed", "failed", "expired"].map((value) => <option key={value}>{value}</option>)}

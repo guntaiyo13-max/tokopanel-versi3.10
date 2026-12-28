@@ -18,10 +18,24 @@ export async function GET(request: Request) {
   }
 
   try {
+    const url = new URL(request.url)
+    const requestedPage = Number(url.searchParams.get("page") ?? 1)
+    const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
+    const search = url.searchParams.get("search")?.trim() ?? ""
+    const filter = search
+      ? {
+          $or: ["transactionId", "username", "email"].map((field) => ({
+            [field]: { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" },
+          })),
+        }
+      : {}
     const payments = await paymentCollection()
+    const total = await payments.countDocuments(filter)
+    const totalPages = Math.max(1, Math.ceil(total / 100))
+    const currentPage = Math.min(page, totalPages)
     const transactions = await payments
       .find(
-        {},
+        filter,
         {
           projection: {
             transactionId: 1,
@@ -34,12 +48,15 @@ export async function GET(request: Request) {
             amount: 1,
             total: 1,
             quantity: 1,
+            selectedEggId: 1,
+            durationDays: 1,
             expiresAt: 1,
           },
         },
       )
       .sort({ createdAt: -1 })
-      .limit(200)
+      .skip((currentPage - 1) * 100)
+      .limit(100)
       .toArray()
     const eggs = {
       public: {
@@ -54,6 +71,9 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       eggs,
+      page: currentPage,
+      total,
+      totalPages,
       transactions: transactions.map((transaction) => ({
         ...transaction,
         _id: transaction._id.toString(),
