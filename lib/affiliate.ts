@@ -8,6 +8,8 @@ export interface AffiliateProfile {
   userId: string
   storeName: string
   email?: string
+  emailVerifiedAt?: Date | null
+  approvedAt?: Date
   ownerName?: string
   phoneNumber?: string
   withdrawMethod?: string

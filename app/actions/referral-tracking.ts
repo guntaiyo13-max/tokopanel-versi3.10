@@ -3,6 +3,8 @@
 import clientPromise from "@/lib/mongodb"
 import { appConfig } from "@/data/config"
 import { calculateAffiliateCommission, getCollections, syncAffiliateLevel } from "@/lib/affiliate"
+import { cookies } from "next/headers"
+import { ADMIN_AUTH_COOKIE, verifyAdminAuthToken } from "@/lib/admin-auth"
 
 /**
  * Track referral click dari customer
@@ -318,25 +320,32 @@ export async function adjustAffiliateBalance(
  */
 export async function toggleAffiliateStatus(
   affiliateId: string,
-  newStatus: "active" | "suspended" | "rejected",
+  newStatus: "active" | "suspended",
   reason?: string
 ) {
   try {
+    const cookieStore = await cookies()
+    if (!verifyAdminAuthToken(cookieStore.get(ADMIN_AUTH_COOKIE)?.value)) {
+      return { success: false, error: "Unauthorized" }
+    }
+
     const { affiliateProfiles } = await getCollections()
 
-    const result = await affiliateProfiles.findOneAndUpdate(
-      { userId: affiliateId },
+    const result = await affiliateProfiles.updateOne(
+      {
+        userId: affiliateId,
+        status: newStatus === "active" ? "suspended" : "active",
+      },
       {
         $set: {
           status: newStatus,
           suspensionReason: reason,
           updatedAt: new Date(),
         },
-      },
-      { returnDocument: "after" }
+      }
     )
 
-    if (!result.value) {
+    if (result.matchedCount === 0) {
       return { success: false, error: "Affiliate tidak ditemukan" }
     }
 

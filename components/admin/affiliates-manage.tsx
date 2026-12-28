@@ -42,7 +42,7 @@ import {
 } from "@/components/ui/table"
 import { useToast } from "@/hooks/use-toast"
 import { formatRupiah, formatDate } from "@/lib/utils"
-import { rejectAffiliate } from "@/app/actions/affiliate-registration"
+import { approveAffiliate, rejectAffiliate } from "@/app/actions/affiliate-registration"
 import {
   adjustAffiliateBalance,
   toggleAffiliateStatus,
@@ -64,6 +64,7 @@ import {
   CircleAlert,
   ChevronLeft,
   ChevronRight,
+  Check,
 } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
@@ -154,6 +155,24 @@ export default function AffiliatesManage() {
       toast({
         title: "Error",
         description: error instanceof Error ? error.message : "Gagal menolak affiliate",
+        variant: "destructive",
+      })
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
+  const handleApprove = async (affiliate: any) => {
+    setIsProcessing(true)
+    try {
+      const result = await approveAffiliate(affiliate.userId)
+      if (!result.success) throw new Error(result.error)
+      toast({ title: "Sukses", description: result.message })
+      await loadAffiliates()
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Gagal menyetujui affiliate",
         variant: "destructive",
       })
     } finally {
@@ -339,7 +358,7 @@ export default function AffiliatesManage() {
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Menunggu Verifikasi Email</p>
+                <p className="text-sm text-muted-foreground">Menunggu Verifikasi / Persetujuan</p>
                 <p className="text-2xl font-semibold">{statusSummary.pending}</p>
               </div>
               <div className="rounded-full bg-amber-500/10 p-2.5 text-amber-600">
@@ -411,7 +430,7 @@ export default function AffiliatesManage() {
                   <TableCell>{statusSummary.active}</TableCell>
                 </TableRow>
                 <TableRow>
-                  <TableCell>Menunggu Verifikasi Email</TableCell>
+                  <TableCell>Menunggu Verifikasi / Persetujuan</TableCell>
                   <TableCell>{statusSummary.pending}</TableCell>
                 </TableRow>
                 <TableRow>
@@ -486,7 +505,9 @@ export default function AffiliatesManage() {
                       <TableCell className="text-sm">{affiliate.email}</TableCell>
                       <TableCell>
                         <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusBadge(affiliate.status)}`}>
-                          {affiliate.status === "pending" ? "Menunggu Verifikasi Email" : affiliate.status}
+                          {affiliate.status === "pending"
+                            ? affiliate.emailVerifiedAt ? "Menunggu Persetujuan Admin" : "Menunggu Verifikasi Email"
+                            : affiliate.status}
                         </span>
                       </TableCell>
                       <TableCell>
@@ -512,17 +533,31 @@ export default function AffiliatesManage() {
                           </Button>
 
                           {affiliate.status === "pending" && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="text-red-600 hover:text-red-700"
-                              onClick={() => {
-                                setSelectedAffiliate(affiliate)
-                                setShowRejectDialog(true)
-                              }}
-                            >
-                              <X className="w-4 h-4" />
-                            </Button>
+                            <>
+                              {affiliate.emailVerifiedAt && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="text-green-600 hover:text-green-700"
+                                  onClick={() => void handleApprove(affiliate)}
+                                  disabled={isProcessing}
+                                  aria-label={`Setujui affiliate ${affiliate.storeName}`}
+                                >
+                                  <Check className="w-4 h-4" />
+                                </Button>
+                              )}
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="text-red-600 hover:text-red-700"
+                                onClick={() => {
+                                  setSelectedAffiliate(affiliate)
+                                  setShowRejectDialog(true)
+                                }}
+                              >
+                                <X className="w-4 h-4" />
+                              </Button>
+                            </>
                           )}
 
                           {affiliate.status === "active" && (

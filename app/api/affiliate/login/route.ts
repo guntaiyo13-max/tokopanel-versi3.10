@@ -12,7 +12,13 @@ export async function POST(req: Request) {
     if (!profile) return NextResponse.json({ error: 'invalid credentials' }, { status: 401 })
     if (profile.status !== "active") {
       return NextResponse.json(
-        { error: profile.status === "pending" ? "Verifikasi email Anda sebelum login." : "Akun affiliate tidak aktif." },
+        {
+          error: profile.status === "pending"
+            ? profile.emailVerifiedAt
+              ? "Email sudah terverifikasi. Akun menunggu persetujuan admin."
+              : "Verifikasi email Anda sebelum login."
+            : "Akun affiliate tidak aktif.",
+        },
         { status: 403 }
       )
     }
