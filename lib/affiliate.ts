@@ -9,7 +9,8 @@ export interface AffiliateProfile {
   storeName: string
   email?: string
   emailVerifiedAt?: Date | null
-  approvedAt?: Date
+  activatedAt?: Date
+  activatedByAdmin?: boolean
   ownerName?: string
   phoneNumber?: string
   withdrawMethod?: string

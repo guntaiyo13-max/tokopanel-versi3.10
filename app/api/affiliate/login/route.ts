@@ -15,8 +15,8 @@ export async function POST(req: Request) {
         {
           error: profile.status === "pending"
             ? profile.emailVerifiedAt
-              ? "Email sudah terverifikasi. Akun menunggu persetujuan admin."
-              : "Verifikasi email Anda sebelum login."
+              ? "Email sudah terverifikasi tetapi akun belum aktif. Hubungi admin untuk bantuan."
+              : "Verifikasi email Anda sebelum login, atau hubungi admin jika tidak menerima tautan aktivasi."
             : "Akun affiliate tidak aktif.",
         },
         { status: 403 }

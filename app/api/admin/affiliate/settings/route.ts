@@ -50,6 +50,10 @@ export async function POST(req: Request) {
       result.minWithdraw = await setAffiliateMinWithdraw(minWithdraw)
     }
 
+    if (Object.keys(result).length === 0) {
+      return NextResponse.json({ error: "Tidak ada pengaturan yang diperbarui" }, { status: 400 })
+    }
+
     return NextResponse.json({ success: true, ...result })
   } catch (err) {
     console.error(err)

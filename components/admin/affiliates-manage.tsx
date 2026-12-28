@@ -506,7 +506,7 @@ export default function AffiliatesManage() {
                       <TableCell>
                         <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusBadge(affiliate.status)}`}>
                           {affiliate.status === "pending"
-                            ? affiliate.emailVerifiedAt ? "Menunggu Persetujuan Admin" : "Menunggu Verifikasi Email"
+                            ? affiliate.emailVerifiedAt ? "Email terverifikasi · belum aktif" : "Belum aktivasi email"
                             : affiliate.status}
                         </span>
                       </TableCell>
@@ -534,18 +534,16 @@ export default function AffiliatesManage() {
 
                           {affiliate.status === "pending" && (
                             <>
-                              {affiliate.emailVerifiedAt && (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="text-green-600 hover:text-green-700"
-                                  onClick={() => void handleApprove(affiliate)}
-                                  disabled={isProcessing}
-                                  aria-label={`Setujui affiliate ${affiliate.storeName}`}
-                                >
-                                  <Check className="w-4 h-4" />
-                                </Button>
-                              )}
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="text-green-600 hover:text-green-700"
+                                onClick={() => void handleApprove(affiliate)}
+                                disabled={isProcessing}
+                                aria-label={`Aktifkan affiliate ${affiliate.storeName}`}
+                              >
+                                <Check className="w-4 h-4" />
+                              </Button>
                               <Button
                                 size="sm"
                                 variant="ghost"

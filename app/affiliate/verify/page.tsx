@@ -12,7 +12,7 @@ function AffiliateVerifyContent() {
   const searchParams = useSearchParams()
   const token = searchParams.get("token") || ""
   const [isLoading, setIsLoading] = useState(false)
-  const [result, setResult] = useState<{ success: boolean; message: string } | null>(null)
+  const [result, setResult] = useState<{ success: boolean; message: string; activated?: boolean } | null>(null)
 
   const handleVerify = async () => {
     if (!token) {
@@ -25,6 +25,7 @@ function AffiliateVerifyContent() {
       const verification = await verifyAffiliateEmail(token)
       setResult({
         success: verification.success,
+        activated: verification.success ? verification.activated : undefined,
         message: verification.success
           ? verification.message || "Email berhasil diverifikasi."
           : verification.error || "Tautan verifikasi tidak valid atau sudah kedaluwarsa.",
@@ -58,12 +59,17 @@ function AffiliateVerifyContent() {
           ) : (
             <Button onClick={handleVerify} disabled={isLoading || !token} className="w-full bg-teal-600 hover:bg-teal-500">
               {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {isLoading ? "Memverifikasi..." : "Verifikasi dan Aktifkan Akun"}
+              {isLoading ? "Memverifikasi..." : "Verifikasi Email"}
             </Button>
           )}
-          {result?.success && (
+          {result?.success && result.activated && (
             <Button asChild className="w-full bg-teal-600 hover:bg-teal-500">
               <Link href="/affiliate/login">Login Affiliate</Link>
+            </Button>
+          )}
+          {result?.success && !result.activated && (
+            <Button asChild variant="outline" className="w-full border-white/10 bg-zinc-900 text-white hover:bg-zinc-800">
+              <Link href="/affiliate">Kembali ke Affiliate</Link>
             </Button>
           )}
           {!result?.success && (

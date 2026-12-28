@@ -85,12 +85,12 @@ export default function AffiliateRegisterPage() {
           </div>
           <CardHeader className="px-0 text-center">
             <CardTitle className="text-2xl">Registrasi Berhasil!</CardTitle>
-            <CardDescription className="text-slate-400">Verifikasi email Anda, lalu tunggu persetujuan admin untuk mengaktifkan akun.</CardDescription>
+            <CardDescription className="text-slate-400">Buka tautan aktivasi yang kami kirim ke email untuk mengaktifkan akun affiliate.</CardDescription>
           </CardHeader>
           <CardContent className="w-full space-y-4 px-0">
             <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 space-y-2">
               <div>
-                <p className="text-sm font-medium text-white">Akun dapat digunakan setelah email diverifikasi dan pendaftaran disetujui admin.</p>
+                <p className="text-sm font-medium text-white">Jika tautan aktivasi tidak diterima, hubungi admin untuk bantuan mengaktifkan akun.</p>
               </div>
             </div>
             <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100">
@@ -201,7 +201,7 @@ export default function AffiliateRegisterPage() {
               </div>
 
               <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 p-4 text-sm text-amber-100">
-                Setelah mendaftar, verifikasi email Anda. Akun akan aktif setelah pendaftaran disetujui admin.
+                Setelah mendaftar, gunakan tautan aktivasi yang dikirim ke email. Jika tidak menerima email, hubungi admin untuk mengaktifkan akun.
               </div>
 
               <Button type="submit" disabled={isLoading} className="h-11 w-full bg-teal-600 text-white hover:bg-teal-500">

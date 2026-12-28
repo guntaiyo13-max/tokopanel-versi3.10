@@ -146,7 +146,7 @@ export async function registerAffiliate(input: RegisterAffiliateInput) {
 
     return {
       success: true,
-      message: "Registrasi berhasil! Verifikasi email Anda, lalu tunggu persetujuan admin.",
+      message: "Registrasi berhasil! Silakan verifikasi email melalui tautan yang kami kirim.",
       userId,
       referralCode,
     }
@@ -166,6 +166,7 @@ export async function verifyAffiliateEmail(token: string) {
     const db = client.db(appConfig.mongodb.dbName)
     const affiliateProfiles = db.collection("affiliate_profiles")
     const tokenHash = crypto.createHash("sha256").update(token.trim()).digest("hex")
+    const now = new Date()
     const result = await affiliateProfiles.updateOne(
       {
         emailVerificationTokenHash: tokenHash,
@@ -174,8 +175,10 @@ export async function verifyAffiliateEmail(token: string) {
       },
       {
         $set: {
-          emailVerifiedAt: new Date(),
-          updatedAt: new Date(),
+          emailVerifiedAt: now,
+          status: "active",
+          activatedAt: now,
+          updatedAt: now,
         },
         $unset: {
           emailVerificationTokenHash: "",
@@ -188,7 +191,11 @@ export async function verifyAffiliateEmail(token: string) {
       return { success: false, error: "Tautan verifikasi tidak valid atau sudah kedaluwarsa." }
     }
 
-    return { success: true, message: "Email berhasil diverifikasi. Akun Anda menunggu persetujuan admin." }
+    return {
+      success: true,
+      activated: true,
+      message: "Email berhasil diverifikasi dan akun affiliate Anda sekarang aktif.",
+    }
   } catch (error) {
     console.error("verifyAffiliateEmail error:", error)
     return { success: false, error: "Gagal memverifikasi email affiliate" }
@@ -250,35 +257,45 @@ export async function approveAffiliate(userId: string) {
     }
 
     const { affiliateProfiles } = await getCollections()
+    const profile = await affiliateProfiles.findOne({ userId, status: "pending" })
+    if (!profile) {
+      return { success: false, error: "Affiliate tidak ditemukan atau akunnya sudah aktif" }
+    }
+    if (!profile.email) {
+      return { success: false, error: "Email affiliate tidak ditemukan" }
+    }
+
     const updateResult = await affiliateProfiles.updateOne(
-      { userId, status: "pending", emailVerifiedAt: { $type: "date" } },
+      { userId, status: "pending" },
       {
         $set: {
           status: "active",
-          approvedAt: new Date(),
+          activatedAt: new Date(),
+          activatedByAdmin: true,
           updatedAt: new Date(),
+        },
+        $unset: {
+          emailVerificationTokenHash: "",
+          emailVerificationExpiresAt: "",
         },
       }
     )
 
     if (updateResult.matchedCount === 0) {
-      return { success: false, error: "Affiliate belum memverifikasi email atau tidak lagi menunggu persetujuan" }
+      return { success: false, error: "Affiliate tidak ditemukan atau akunnya sudah aktif" }
     }
-    const profile = await affiliateProfiles.findOne({ userId })
-    if (!profile) return { success: false, error: "Affiliate tidak ditemukan" }
-    if (!profile.email) return { success: false, error: "Email affiliate tidak ditemukan" }
 
     await sendEmail({
       to: profile.email,
-      subject: "Akun Affiliate Disetujui",
+      subject: "Akun Affiliate Diaktifkan",
       html: `
-        <h2>Pendaftaran Affiliate Disetujui</h2>
-        <p>Akun affiliate ${profile.storeName} telah disetujui dan kini aktif.</p>
+        <h2>Akun Affiliate Diaktifkan</h2>
+        <p>Akun affiliate ${profile.storeName} telah diaktifkan oleh admin.</p>
         <p>Silakan masuk ke dashboard affiliate untuk mulai menggunakan akun Anda.</p>
       `,
     }).catch((error) => console.error("Gagal mengirim email persetujuan affiliate:", error))
 
-    return { success: true, message: "Affiliate berhasil disetujui" }
+    return { success: true, message: "Akun affiliate berhasil diaktifkan" }
   } catch (error) {
     console.error("approveAffiliate error:", error)
     return { success: false, error: "Gagal menyetujui affiliate" }
