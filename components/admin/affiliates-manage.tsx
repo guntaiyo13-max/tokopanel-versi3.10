@@ -47,6 +47,7 @@ import {
   adjustAffiliateBalance,
   toggleAffiliateStatus,
   getAllAffiliates,
+  setAffiliateLevel,
   updateAffiliateProfile,
   deleteAffiliate,
 } from "@/app/actions/referral-tracking"
@@ -70,6 +71,15 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { AFFILIATE_WITHDRAW_METHODS } from "@/lib/affiliate-withdraw-methods"
 
+interface AffiliateLevelOption {
+  _id: string
+  name: string
+  threshold: number
+  commissionPercent: number
+}
+
+const AUTOMATIC_LEVEL = "__automatic__"
+
 const FORM_KOSONG = {
   storeName: "",
   email: "",
@@ -89,6 +99,7 @@ export default function AffiliatesManage() {
   const [page, setPage] = useState(1)
   const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 10, totalPages: 1 })
   const [statusSummary, setStatusSummary] = useState({ total: 0, active: 0, pending: 0, suspended: 0, rejected: 0 })
+  const [availableLevels, setAvailableLevels] = useState<AffiliateLevelOption[]>([])
 
   const [selectedAffiliate, setSelectedAffiliate] = useState<any>(null)
   const [showRejectDialog, setShowRejectDialog] = useState(false)
@@ -104,6 +115,7 @@ export default function AffiliatesManage() {
   const [statusReason, setStatusReason] = useState("")
 
   const [isProcessing, setIsProcessing] = useState(false)
+  const [savingLevelAffiliateId, setSavingLevelAffiliateId] = useState<string | null>(null)
   const { toast } = useToast()
 
   useEffect(() => {
@@ -118,6 +130,22 @@ export default function AffiliatesManage() {
   useEffect(() => {
     loadAffiliates()
   }, [filterStatus, debouncedSearchTerm, page])
+
+  useEffect(() => {
+    fetch("/api/admin/affiliate/levels", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || "Gagal memuat level affiliate")
+        setAvailableLevels(data.data || [])
+      })
+      .catch((error) => {
+        toast({
+          title: "Gagal memuat level",
+          description: error instanceof Error ? error.message : "Terjadi kesalahan",
+          variant: "destructive",
+        })
+      })
+  }, [toast])
 
   const loadAffiliates = async () => {
     setIsLoading(true)
@@ -177,6 +205,27 @@ export default function AffiliatesManage() {
       })
     } finally {
       setIsProcessing(false)
+    }
+  }
+
+  const handleSetAffiliateLevel = async (affiliate: any, value: string) => {
+    setSavingLevelAffiliateId(affiliate.userId)
+    try {
+      const result = await setAffiliateLevel(
+        affiliate.userId,
+        value === AUTOMATIC_LEVEL ? null : value,
+      )
+      if (!result.success) throw new Error(result.error)
+      toast({ title: "Level diperbarui", description: result.message })
+      await loadAffiliates()
+    } catch (error) {
+      toast({
+        title: "Gagal mengubah level",
+        description: error instanceof Error ? error.message : "Terjadi kesalahan",
+        variant: "destructive",
+      })
+    } finally {
+      setSavingLevelAffiliateId(null)
     }
   }
 
@@ -512,10 +561,30 @@ export default function AffiliatesManage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col">
-                          <span className="text-sm font-medium">{affiliate.levelName || "Bronze"}</span>
+                          <span className="text-sm font-medium">
+                            {affiliate.levelName || "Belum ada level"}
+                            {affiliate.manualLevelId ? " · Manual" : ""}
+                          </span>
                           <span className="text-xs text-muted-foreground">
                             {affiliate.levelCommissionPercent ?? 0}% • {affiliate.referralStats?.conversions ?? 0} konversi
                           </span>
+                          <Select
+                            value={affiliate.manualLevelId || AUTOMATIC_LEVEL}
+                            onValueChange={(value) => void handleSetAffiliateLevel(affiliate, value)}
+                            disabled={availableLevels.length === 0 || savingLevelAffiliateId === affiliate.userId}
+                          >
+                            <SelectTrigger className="mt-2 h-8 w-40 text-xs" aria-label={`Atur level ${affiliate.storeName}`}>
+                              <SelectValue placeholder="Atur level" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value={AUTOMATIC_LEVEL}>Otomatis</SelectItem>
+                              {availableLevels.map((level) => (
+                                <SelectItem key={level._id} value={level._id}>
+                                  {level.name} · {level.commissionPercent}%
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </div>
                       </TableCell>
                       <TableCell>

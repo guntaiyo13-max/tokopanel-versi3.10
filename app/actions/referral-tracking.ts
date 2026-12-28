@@ -2,7 +2,7 @@
 
 import clientPromise from "@/lib/mongodb"
 import { appConfig } from "@/data/config"
-import { calculateAffiliateCommission, getCollections, syncAffiliateLevel } from "@/lib/affiliate"
+import { calculateAffiliateCommission, getAffiliateLevels, getCollections, syncAffiliateLevel } from "@/lib/affiliate"
 import { cookies } from "next/headers"
 import { ADMIN_AUTH_COOKIE, verifyAdminAuthToken } from "@/lib/admin-auth"
 
@@ -356,6 +356,55 @@ export async function toggleAffiliateStatus(
   } catch (error) {
     console.error("toggleAffiliateStatus error:", error)
     return { success: false, error: "Gagal mengupdate status affiliate" }
+  }
+}
+
+export async function setAffiliateLevel(affiliateId: string, levelId: string | null) {
+  try {
+    const cookieStore = await cookies()
+    if (!verifyAdminAuthToken(cookieStore.get(ADMIN_AUTH_COOKIE)?.value)) {
+      return { success: false, error: "Unauthorized" }
+    }
+
+    const { affiliateProfiles } = await getCollections()
+    const affiliate = await affiliateProfiles.findOne({ userId: affiliateId })
+    if (!affiliate) {
+      return { success: false, error: "Affiliate tidak ditemukan" }
+    }
+
+    if (levelId === null) {
+      await affiliateProfiles.updateOne(
+        { userId: affiliateId },
+        { $unset: { manualLevelId: "" } },
+      )
+      await syncAffiliateLevel(affiliateId)
+      return { success: true, message: "Level affiliate kembali mengikuti jumlah transaksi" }
+    }
+
+    const levels = await getAffiliateLevels()
+    const level = levels.find((item) => item._id?.toString?.() === levelId)
+    if (!level) {
+      return { success: false, error: "Level tidak ditemukan" }
+    }
+
+    await affiliateProfiles.updateOne(
+      { userId: affiliateId },
+      {
+        $set: {
+          manualLevelId: level._id?.toString?.(),
+          levelId: level._id?.toString?.(),
+          levelName: level.name,
+          levelThreshold: level.threshold,
+          levelCommissionPercent: level.commissionPercent,
+          updatedAt: new Date(),
+        },
+      },
+    )
+
+    return { success: true, message: `Level affiliate diubah menjadi ${level.name}` }
+  } catch (error) {
+    console.error("setAffiliateLevel error:", error)
+    return { success: false, error: "Gagal mengubah level affiliate" }
   }
 }
 

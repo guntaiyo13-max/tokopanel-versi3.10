@@ -29,6 +29,7 @@ export interface AffiliateProfile {
     successfulTransactions?: number
   }
   levelId?: string | null
+  manualLevelId?: string | null
   levelName?: string | null
   levelThreshold?: number | null
   levelCommissionPercent?: number | null
@@ -214,13 +215,17 @@ export async function deleteAffiliateLevel(levelId: string) {
 export async function resyncAllAffiliateLevels() {
   const { affiliateProfiles } = await getCollections()
   const levels = await getAffiliateLevels()
-  const affiliates = await affiliateProfiles.find({}, { projection: { userId: 1, referralStats: 1 } }).toArray()
+  const affiliates = await affiliateProfiles
+    .find({}, { projection: { userId: 1, referralStats: 1, manualLevelId: 1 } })
+    .toArray()
 
   await Promise.all(
     affiliates.map((affiliate) => {
       const count =
         affiliate.referralStats?.conversions ?? affiliate.referralStats?.successfulTransactions ?? 0
-      const selectedLevel = resolveAffiliateLevel(count, levels)
+      const selectedLevel =
+        levels.find((level) => level._id?.toString?.() === affiliate.manualLevelId) ??
+        resolveAffiliateLevel(count, levels)
 
       return affiliateProfiles.updateOne(
         { userId: affiliate.userId },
@@ -232,6 +237,9 @@ export async function resyncAllAffiliateLevels() {
             levelCommissionPercent: selectedLevel?.commissionPercent ?? null,
             updatedAt: new Date(),
           },
+          ...(affiliate.manualLevelId && levels.some((level) => level._id?.toString?.() === affiliate.manualLevelId)
+            ? {}
+            : { $unset: { manualLevelId: "" } }),
         }
       )
     })
@@ -258,7 +266,9 @@ export async function getActiveAffiliateLevel(affiliateId: string) {
   const affiliate = await affiliateProfiles.findOne({ userId: affiliateId })
   const count = affiliate?.referralStats?.conversions ?? affiliate?.referralStats?.successfulTransactions ?? 0
   const levels = await getAffiliateLevels()
-  const level = resolveAffiliateLevel(count, levels)
+  const level =
+    levels.find((item) => item._id?.toString?.() === affiliate?.manualLevelId) ??
+    resolveAffiliateLevel(count, levels)
   return { level, count, levels }
 }
 
@@ -271,7 +281,9 @@ export async function syncAffiliateLevel(affiliateId: string, transactionCount?:
 
   const count = transactionCount ?? affiliate.referralStats?.conversions ?? affiliate.referralStats?.successfulTransactions ?? 0
   const levels = await getAffiliateLevels()
-  const selectedLevel = resolveAffiliateLevel(count, levels)
+  const selectedLevel =
+    levels.find((level) => level._id?.toString?.() === affiliate.manualLevelId) ??
+    resolveAffiliateLevel(count, levels)
 
   const update: Record<string, any> = {
     updatedAt: new Date(),
@@ -281,7 +293,15 @@ export async function syncAffiliateLevel(affiliateId: string, transactionCount?:
     levelCommissionPercent: selectedLevel?.commissionPercent ?? null,
   }
 
-  await affiliateProfiles.updateOne({ userId: affiliateId }, { $set: update }, session ? { session } : undefined)
+  const updateOperation: Record<string, any> = { $set: update }
+  if (!affiliate.manualLevelId || !levels.some((level) => level._id?.toString?.() === affiliate.manualLevelId)) {
+    updateOperation.$unset = { manualLevelId: "" }
+  }
+  await affiliateProfiles.updateOne(
+    { userId: affiliateId },
+    updateOperation,
+    session ? { session } : undefined,
+  )
   return { ...update, transactionCount: count }
 }
 
@@ -295,7 +315,9 @@ export async function getAffiliateLevelProgress(affiliateId: string) {
   const count = affiliate.referralStats?.conversions ?? affiliate.referralStats?.successfulTransactions ?? 0
   const levels = await getAffiliateLevels()
   const sortedLevels = [...levels].sort((a, b) => a.threshold - b.threshold)
-  const currentLevel = resolveAffiliateLevel(count, sortedLevels)
+  const currentLevel =
+    sortedLevels.find((level) => level._id?.toString?.() === affiliate.manualLevelId) ??
+    resolveAffiliateLevel(count, sortedLevels)
   const nextLevel = sortedLevels.find((level) => level.threshold > (currentLevel?.threshold ?? -1)) ?? null
   const activeCommissionPercent = currentLevel?.commissionPercent ?? (await getAffiliateCommissionPercent())
 
